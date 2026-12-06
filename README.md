@@ -233,3 +233,7 @@ Each script records what it creates in `deployments/testnet.json` and skips step
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+## Verify the deployment
+
+`./scripts/testnet/verify-deployment.sh` fetches each deployed contract's wasm from testnet and compares its SHA-256 with the hash recorded in `deployments/testnet.json`. It exits non-zero on any mismatch, so it also detects an unrecorded upgrade.
