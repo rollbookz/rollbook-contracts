@@ -1,0 +1,6 @@
+/target
+/.cache
+**/*.rs.bk
+.DS_Store
+.stellar/
+.env

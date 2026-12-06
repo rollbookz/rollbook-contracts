@@ -1,0 +1,246 @@
+#![cfg(test)]
+
+extern crate std;
+
+use soroban_sdk::{
+    symbol_short,
+    testutils::{Address as _, Ledger},
+    Address, BytesN, Env,
+};
+
+use crate::testutils::{MockChainlinkProxy, MockChainlinkProxyClient};
+use crate::{AssetPriceConfig, PriceAdapter, PriceAdapterClient, PriceError, PriceMode};
+
+const ONE: i128 = 1_000_000_000_000_000_000; // 1.0 at 18 decimals
+const START: u64 = 1_800_000_000;
+
+struct Setup<'a> {
+    env: Env,
+    adapter: PriceAdapterClient<'a>,
+    proxy: MockChainlinkProxyClient<'a>,
+    admin: Address,
+    publisher: Address,
+    asset: Address,
+    feed_id: BytesN<32>,
+}
+
+fn setup<'a>() -> Setup<'a> {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().set_timestamp(START);
+
+    let admin = Address::generate(&env);
+    let publisher = Address::generate(&env);
+    let asset = Address::generate(&env);
+    let proxy_id = env.register(MockChainlinkProxy, ());
+    let adapter_id = env.register(PriceAdapter, (admin.clone(), proxy_id.clone()));
+
+    Setup {
+        adapter: PriceAdapterClient::new(&env, &adapter_id),
+        proxy: MockChainlinkProxyClient::new(&env, &proxy_id),
+        feed_id: BytesN::from_array(&env, &[7u8; 32]),
+        env,
+        admin,
+        publisher,
+        asset,
+    }
+}
+
+fn config(s: &Setup, mode: PriceMode) -> AssetPriceConfig {
+    let uses_feed = matches!(mode, PriceMode::Chainlink | PriceMode::ChainlinkWithNav);
+    let uses_nav = matches!(mode, PriceMode::Nav | PriceMode::ChainlinkWithNav);
+    AssetPriceConfig {
+        mode,
+        quote: symbol_short!("USD"),
+        feed_id: if uses_feed { Some(s.feed_id.clone()) } else { None },
+        nav_publisher: if uses_nav { Some(s.publisher.clone()) } else { None },
+        max_feed_age: 3_600,
+        max_nav_age: 86_400,
+        max_deviation_bps: 50, // 0.5%
+        max_nav_move_bps: 500, // 5% per update
+    }
+}
+
+#[test]
+fn chainlink_price_is_served_when_fresh() {
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Chainlink));
+    s.proxy.set_round(&s.feed_id, &(ONE / 4), &(START - 60));
+
+    let price = s.adapter.price(&s.asset);
+    assert_eq!(price.value, ONE / 4);
+    assert_eq!(price.decimals, 18);
+    assert_eq!(price.timestamp, START - 60);
+    assert_eq!(price.quote, symbol_short!("USD"));
+}
+
+#[test]
+fn stale_chainlink_price_is_refused() {
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Chainlink));
+    s.proxy.set_round(&s.feed_id, &ONE, &(START - 3_601));
+    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::FeedStale)));
+}
+
+#[test]
+fn future_and_non_positive_chainlink_answers_are_refused() {
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Chainlink));
+
+    s.proxy.set_round(&s.feed_id, &ONE, &(START + 600));
+    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::FeedFromFuture)));
+
+    s.proxy.set_round(&s.feed_id, &0, &START);
+    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::FeedNonPositive)));
+
+    s.proxy.set_round(&s.feed_id, &-ONE, &START);
+    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::FeedNonPositive)));
+}
+
+#[test]
+fn missing_feed_data_is_reported_as_unavailable() {
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Chainlink));
+    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::FeedUnavailable)));
+}
+
+#[test]
+fn nav_price_requires_a_published_fresh_nav() {
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Nav));
+    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::NavMissing)));
+
+    s.adapter.publish_nav(&s.asset, &ONE, &(START - 100));
+    assert_eq!(s.adapter.price(&s.asset).value, ONE);
+
+    // A day and a bit later the NAV is stale.
+    s.env.ledger().set_timestamp(START + 86_400);
+    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::NavStale)));
+}
+
+#[test]
+fn nav_publishing_rules() {
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Nav));
+    s.adapter.publish_nav(&s.asset, &ONE, &(START - 100));
+
+    // Same or earlier as_of is refused.
+    assert_eq!(
+        s.adapter.try_publish_nav(&s.asset, &ONE, &(START - 100)),
+        Err(Ok(PriceError::NavOutOfOrder))
+    );
+    // Zero is refused.
+    assert_eq!(
+        s.adapter.try_publish_nav(&s.asset, &0, &START),
+        Err(Ok(PriceError::NavNonPositive))
+    );
+    // From the future is refused.
+    assert_eq!(
+        s.adapter.try_publish_nav(&s.asset, &ONE, &(START + 3_600)),
+        Err(Ok(PriceError::NavFromFuture))
+    );
+    // A 6% jump exceeds the 5% step limit...
+    assert_eq!(
+        s.adapter.try_publish_nav(&s.asset, &(ONE * 106 / 100), &START),
+        Err(Ok(PriceError::NavMoveTooLarge))
+    );
+    // ...a 4% move is fine...
+    s.adapter.publish_nav(&s.asset, &(ONE * 104 / 100), &START);
+    // ...and the admin can override a large legitimate move.
+    s.adapter.override_nav(&s.asset, &(ONE * 80 / 100), &(START + 1));
+    assert_eq!(s.adapter.nav(&s.asset).unwrap().value, ONE * 80 / 100);
+}
+
+#[test]
+fn only_the_configured_publisher_can_publish() {
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Nav));
+    s.adapter.publish_nav(&s.asset, &ONE, &START);
+    let auths = s.env.auths();
+    assert_eq!(auths.len(), 1);
+    assert_eq!(auths[0].0, s.publisher);
+}
+
+#[test]
+fn chainlink_with_nav_uses_the_lower_value_within_the_band() {
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::ChainlinkWithNav));
+    s.adapter.publish_nav(&s.asset, &ONE, &(START - 10));
+    // 0.3% below NAV: inside the 0.5% band.
+    s.proxy.set_round(&s.feed_id, &(ONE * 997 / 1000), &(START - 20));
+
+    let price = s.adapter.price(&s.asset);
+    assert_eq!(price.value, ONE * 997 / 1000);
+    assert_eq!(price.timestamp, START - 20);
+}
+
+#[test]
+fn chainlink_with_nav_refuses_a_wide_gap() {
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::ChainlinkWithNav));
+    s.adapter.publish_nav(&s.asset, &ONE, &(START - 10));
+    // A manipulated feed reading 10% above NAV.
+    s.proxy.set_round(&s.feed_id, &(ONE * 110 / 100), &START);
+    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::DeviationTooHigh)));
+
+    let check = s.adapter.check(&s.asset);
+    assert_eq!(check.error_code, PriceError::DeviationTooHigh as u32);
+    assert_eq!(check.feed.value, ONE * 110 / 100);
+    assert_eq!(check.nav.value, ONE);
+    assert_eq!(check.price, 0);
+}
+
+#[test]
+fn chainlink_with_nav_needs_both_sources_fresh() {
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::ChainlinkWithNav));
+    s.proxy.set_round(&s.feed_id, &ONE, &START);
+    // No NAV yet: no fallback to Chainlink alone.
+    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::NavMissing)));
+}
+
+#[test]
+fn frozen_asset_is_refused_until_unfrozen() {
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Nav));
+    s.adapter.publish_nav(&s.asset, &ONE, &START);
+
+    s.adapter.set_frozen(&s.asset, &true);
+    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::AssetFrozen)));
+    s.adapter.set_frozen(&s.asset, &false);
+    assert_eq!(s.adapter.price(&s.asset).value, ONE);
+}
+
+#[test]
+fn invalid_configurations_are_rejected() {
+    let s = setup();
+
+    let mut c = config(&s, PriceMode::Chainlink);
+    c.feed_id = None;
+    assert_eq!(s.adapter.try_set_asset(&s.asset, &c), Err(Ok(PriceError::InvalidConfig)));
+
+    let mut c = config(&s, PriceMode::Nav);
+    c.max_nav_age = 0;
+    assert_eq!(s.adapter.try_set_asset(&s.asset, &c), Err(Ok(PriceError::InvalidConfig)));
+
+    let mut c = config(&s, PriceMode::ChainlinkWithNav);
+    c.max_deviation_bps = 0;
+    assert_eq!(s.adapter.try_set_asset(&s.asset, &c), Err(Ok(PriceError::InvalidConfig)));
+
+    let mut c = config(&s, PriceMode::Chainlink);
+    c.nav_publisher = Some(s.publisher.clone());
+    assert_eq!(s.adapter.try_set_asset(&s.asset, &c), Err(Ok(PriceError::InvalidConfig)));
+
+    assert_eq!(
+        s.adapter.try_price(&Address::generate(&s.env)),
+        Err(Ok(PriceError::NotConfigured))
+    );
+}
+
+#[test]
+fn admin_actions_require_the_admin() {
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Nav));
+    let auths = s.env.auths();
+    assert_eq!(auths[0].0, s.admin);
+}

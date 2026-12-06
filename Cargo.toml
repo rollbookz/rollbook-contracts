@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = ["contracts/price-adapter", "contracts/repo-agreement"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/rollbookz/rollbook-contracts"
+
+[workspace.dependencies]
+soroban-sdk = "30.0.0"
+
+# Contracts are built with `stellar contract build` (Stellar CLI 30.0.1 or later).
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
+
+# Same as release, but keeps debug logs. Useful when tracing a failed invocation.
+[profile.release-with-logs]
+inherits = "release"
+debug-assertions = true

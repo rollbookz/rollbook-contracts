@@ -1,0 +1,22 @@
+[package]
+name = "rollbook-price-adapter"
+description = "Collateral price adapter: Chainlink Data Feeds plus published NAV, with staleness and deviation guards"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[features]
+# Exposes a Chainlink proxy test double for other crates' unit tests.
+testutils = ["soroban-sdk/testutils"]
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
