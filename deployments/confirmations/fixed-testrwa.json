@@ -1,0 +1,20 @@
+{
+  "agreement_id": 1,
+  "buyer": "GBRP7CYDHWJ4PTOOBSIBQ44UKUGNWZFGICU6V33YZMVIWSVDLBMK3K2W",
+  "cash_asset": "CASIC6ITHIXV7SK6IZSBDL4PWJPM4BJ7EB3XCDW3L4UR5LMJMEIUAGOD",
+  "collateral_asset": "CBF2VUC735P3Y5D4OZTM5MIO2XHCCOXRLWT4MKVDNRMFN7LR2NYHXIJ6",
+  "collateral_units": "520000000000",
+  "day_count": "Act360",
+  "early_termination": true,
+  "expires_at": 1796533940,
+  "kind": "Fixed",
+  "margin_bps": 200,
+  "margin_method": "Haircut",
+  "max_rolls": 0,
+  "min_transfer": "1000000000",
+  "notice_secs": 0,
+  "purchase_price": "500000000000",
+  "rate_bps": 425,
+  "seller": "GDMZ2ALYEJPO5SY6TBMSBLF7BCEFY7Z3XMVRSR6VMI3SRTAIL6NQZQ2K",
+  "term_secs": 604800
+}
