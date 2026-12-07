@@ -60,7 +60,7 @@
     }
   },
   "wasm": {
-    "price_adapter_sha256": "ef79f798b6d80ab18c676d7f6dfbddcb551479ccb53241d1e903dd92389e4012",
-    "repo_agreement_sha256": "361a30367ddc2eefa70bfca1034ef42b4d17632d133d1610eac0eb354271c805"
+    "price_adapter_sha256": "d33814b9a29e2dd615251c4f5b5f422d7d991fdebf19124080d54f307f47b127",
+    "repo_agreement_sha256": "6fdd7199ad122df8d046e0e823ba0a265399f5460395cd72af5346abc4543a72"
   }
 }

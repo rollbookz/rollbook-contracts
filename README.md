@@ -237,3 +237,9 @@ Apache-2.0. See [LICENSE](LICENSE).
 ## Verify the deployment
 
 `./scripts/testnet/verify-deployment.sh` fetches each deployed contract's wasm from testnet and compares its SHA-256 with the hash recorded in `deployments/testnet.json`. It exits non-zero on any mismatch, so it also detects an unrecorded upgrade.
+
+## Upgrade the deployment
+
+`./scripts/testnet/05-upgrade.sh` builds this checkout, uploads each wasm, calls the admin-only `upgrade` on both contracts (addresses and storage stay the same), records the new hashes in `deployments/testnet.json`, then runs the verification above. Both contracts expose `version()`, which returns the crate version they were built from. Only upgrade to code whose storage layout matches what is deployed.
+
+The testnet contracts were upgraded to 0.2.0 on 2026-12-07; open repos and agreements carried over unchanged.
