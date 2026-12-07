@@ -10,6 +10,7 @@
 extern crate std;
 
 mod default;
+mod existing_positions;
 mod lifecycle;
 mod margin;
 mod rolling;
