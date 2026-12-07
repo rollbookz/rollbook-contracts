@@ -10,7 +10,7 @@
 | Buyer | the cash provider: approve or reject substitution, issue margin calls, declare default after an Event of Default |
 | NAV publisher (price adapter) | publish a NAV for an asset in Nav mode, within the step and ordering limits |
 
-The admin cannot move a party's tokens, change an open repo's terms, or block a repurchase: pausing stops new proposals, acceptances and rolls only, and disabling an asset or revoking a counterparty affects new business only.
+Through the contract's own functions the admin cannot move a party's tokens, change an open repo's terms, or block a repurchase: pausing stops new proposals, acceptances and rolls only, and disabling an asset or revoking a counterparty affects new business only.
 
 ## Settlement: escrow instead of title transfer
 
