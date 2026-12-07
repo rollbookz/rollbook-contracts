@@ -1,0 +1,30 @@
+name: Bug report
+description: Something in the contracts behaves differently from what the code, docs or master agreement say
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The call you made, the arguments, and the result or error code.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: Point to the doc, comment or GMRA/MRA paragraph that says so, if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: A failing unit test is best. Otherwise a testnet transaction hash or the exact CLI commands.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Contract version
+      description: The output of `version()`, or the commit you built.
