@@ -79,6 +79,12 @@ impl RepoAgreement {
     // Administration
     // ==================================================================
 
+    /// The crate version this wasm was built from, e.g. "0.2.0". Lets
+    /// integrators (and the Rollbook backend) check which code is deployed.
+    pub fn version(env: Env) -> String {
+        String::from_str(&env, env!("CARGO_PKG_VERSION"))
+    }
+
     pub fn config(env: Env) -> Config {
         storage::config(&env)
     }

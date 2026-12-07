@@ -3,7 +3,7 @@ resolver = "2"
 members = ["contracts/price-adapter", "contracts/repo-agreement"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/rollbookz/rollbook-contracts"

@@ -285,3 +285,11 @@ fn ttl_can_be_extended_by_anyone() {
     s.repo.extend_ttl(&id);
     assert_eq!(s.repo.try_extend_ttl(&99), Err(Ok(RepoError::RepoNotFound)));
 }
+
+#[test]
+fn both_contracts_report_the_crate_version() {
+    let s = Setup::new();
+    let expected = String::from_str(&s.env, env!("CARGO_PKG_VERSION"));
+    assert_eq!(s.repo.version(), expected);
+    assert_eq!(s.adapter.version(), expected);
+}
