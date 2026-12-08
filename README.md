@@ -194,6 +194,14 @@ Test identities (all created for Rollbook only):
 | Test seller (dealer) | `GDMZ2ALYEJPO5SY6TBMSBLF7BCEFY7Z3XMVRSR6VMI3SRTAIL6NQZQ2K` |
 | Test buyer (cash investor) | `GBRP7CYDHWJ4PTOOBSIBQ44UKUGNWZFGICU6V33YZMVIWSVDLBMK3K2W` |
 
+## Reference
+
+- [Design notes](docs/design.md): roles, escrow settlement, pricing guards, known limits
+- [Events](docs/events.md): every event with its topics and data
+- [Error codes](docs/errors.md): every `RepoError` and `PriceError` number
+- [Margin call walkthrough](docs/margin-call-walkthrough.md): a real margin call on testnet, transaction by transaction
+- [Integrating RWA tokens](docs/integrating-rwa-tokens.md): onboarding the repo contract as a verified token holder
+
 ## Build and test
 
 Requirements:
