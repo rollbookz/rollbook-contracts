@@ -9,6 +9,7 @@
 
 extern crate std;
 
+mod admin;
 mod default;
 mod existing_positions;
 mod lifecycle;
