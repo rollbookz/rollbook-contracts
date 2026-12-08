@@ -21,6 +21,7 @@ pub enum RepoError {
     UnsupportedDecimals = 6,
 
     // --- master agreements ---
+    /// No master agreement has this id.
     AgreementNotFound = 10,
     /// The agreement is not active (unsigned or terminated).
     AgreementNotActive = 11,
@@ -30,9 +31,11 @@ pub enum RepoError {
     InvalidAgreementTerms = 13,
 
     // --- repo terms ---
+    /// No repo has this id.
     RepoNotFound = 20,
     /// The seller and the buyer must be different addresses.
     SameParty = 21,
+    /// A purchase price, unit count or transfer amount is zero or negative.
     InvalidAmount = 22,
     /// The haircut or margin ratio is out of range or below the asset's floor.
     InvalidMargin = 23,
@@ -66,7 +69,9 @@ pub enum RepoError {
     MarginCallOverdue = 43,
 
     // --- substitution ---
+    /// A substitution request is already waiting for approval.
     SubstitutionPending = 50,
+    /// There is no substitution request to approve or cancel.
     NoSubstitutionPending = 51,
     /// The new collateral must be a different asset.
     SameCollateral = 52,
