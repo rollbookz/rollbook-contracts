@@ -49,11 +49,16 @@ pub fn set_admin(env: &Env, admin: &Address) {
 }
 
 pub fn chainlink_proxy(env: &Env) -> Address {
-    env.storage().instance().get(&DataKey::ChainlinkProxy).unwrap()
+    env.storage()
+        .instance()
+        .get(&DataKey::ChainlinkProxy)
+        .unwrap()
 }
 
 pub fn set_chainlink_proxy(env: &Env, proxy: &Address) {
-    env.storage().instance().set(&DataKey::ChainlinkProxy, proxy);
+    env.storage()
+        .instance()
+        .set(&DataKey::ChainlinkProxy, proxy);
 }
 
 pub fn config(env: &Env, asset: &Address) -> Option<AssetPriceConfig> {
@@ -72,9 +77,15 @@ pub fn set_config(env: &Env, asset: &Address, config: &AssetPriceConfig) {
 }
 
 pub fn remove_config(env: &Env, asset: &Address) {
-    env.storage().persistent().remove(&DataKey::Config(asset.clone()));
-    env.storage().persistent().remove(&DataKey::Frozen(asset.clone()));
-    env.storage().persistent().remove(&DataKey::Nav(asset.clone()));
+    env.storage()
+        .persistent()
+        .remove(&DataKey::Config(asset.clone()));
+    env.storage()
+        .persistent()
+        .remove(&DataKey::Frozen(asset.clone()));
+    env.storage()
+        .persistent()
+        .remove(&DataKey::Nav(asset.clone()));
 }
 
 pub fn is_frozen(env: &Env, asset: &Address) -> bool {

@@ -14,7 +14,8 @@ fn disabling_the_collateral_asset_does_not_stop_valuation_margin_or_repurchase()
 
     // New repos in the asset are refused...
     assert_eq!(
-        s.repo.try_propose_repo(&s.seller, &s.terms(RepoKind::Fixed)),
+        s.repo
+            .try_propose_repo(&s.seller, &s.terms(RepoKind::Fixed)),
         Err(Ok(RepoError::CollateralNotEnabled))
     );
     // ...but the open one is still valued, margined and closable.
@@ -52,7 +53,8 @@ fn a_pending_substitution_returns_to_the_seller_when_the_buyer_closes_out() {
     let alt_before = s.balance(&s.alt, &s.seller);
 
     // The seller offers new collateral, then misses a margin call.
-    s.repo.request_substitution(&id, &s.alt, &(540_000 * TOKEN), &500);
+    s.repo
+        .request_substitution(&id, &s.alt, &(540_000 * TOKEN), &500);
     s.set_nav(PRICE_ONE * 98 / 100);
     s.repo.issue_margin_call(&s.keeper, &id);
     s.advance(MARGIN_DEADLINE + 1);

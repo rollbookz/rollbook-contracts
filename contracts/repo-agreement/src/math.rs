@@ -117,7 +117,12 @@ pub fn units_for_value(
 
 /// The value the collateral counts for against the repurchase price.
 /// Haircut: MV x (1 - H). Margin ratio: MV / MR. Rounds down.
-pub fn adjusted_value(env: &Env, method: MarginMethod, margin_bps: u32, market_value: i128) -> Result<i128, RepoError> {
+pub fn adjusted_value(
+    env: &Env,
+    method: MarginMethod,
+    margin_bps: u32,
+    market_value: i128,
+) -> Result<i128, RepoError> {
     match method {
         MarginMethod::Haircut => mul_div(env, market_value, BPS - margin_bps as i128, BPS, false),
         MarginMethod::MarginRatio => mul_div(env, market_value, BPS, margin_bps as i128, false),
@@ -171,7 +176,13 @@ pub fn units_to_cure(
         MarginMethod::Haircut => mul_div(env, deficit, BPS, BPS - margin_bps as i128, true)?,
         MarginMethod::MarginRatio => deficit,
     };
-    units_for_value(env, market_value_needed, price, collateral_decimals, cash_decimals)
+    units_for_value(
+        env,
+        market_value_needed,
+        price,
+        collateral_decimals,
+        cash_decimals,
+    )
 }
 
 /// Is `margin_bps` valid for the method, given the asset's minimum haircut?
@@ -184,7 +195,9 @@ pub fn margin_is_valid(method: MarginMethod, margin_bps: u32, min_haircut_bps: u
     match method {
         MarginMethod::Haircut => m >= floor && m < BPS,
         // Ratios are capped at 1000% to keep the arithmetic sane.
-        MarginMethod::MarginRatio => (BPS..=10 * BPS).contains(&m) && m * (BPS - floor) >= BPS * BPS,
+        MarginMethod::MarginRatio => {
+            (BPS..=10 * BPS).contains(&m) && m * (BPS - floor) >= BPS * BPS
+        }
     }
 }
 
@@ -217,7 +230,8 @@ mod tests {
     #[test]
     fn negative_rates_reduce_the_repurchase_price() {
         let env = Env::default();
-        let pd = price_differential(&env, 360 * 10i128.pow(USDC), -100, DayCount::Act360, 86_400).unwrap();
+        let pd = price_differential(&env, 360 * 10i128.pow(USDC), -100, DayCount::Act360, 86_400)
+            .unwrap();
         assert_eq!(pd, -100_000); // 360 x -1% / 360 = -0.0100000
     }
 
@@ -246,20 +260,35 @@ mod tests {
     fn haircut_exposure_matches_gmra_option_b() {
         let env = Env::default();
         // R = 98, MV = 100, H = 2%: E = 98 - 98 = 0.
-        assert_eq!(exposure(&env, MarginMethod::Haircut, 200, 98, 100, 0).unwrap(), 0);
+        assert_eq!(
+            exposure(&env, MarginMethod::Haircut, 200, 98, 100, 0).unwrap(),
+            0
+        );
         // MV falls to 99: E = 98 - 97.02 -> 98 - 97 = 1 (rounded against the seller).
-        assert_eq!(exposure(&env, MarginMethod::Haircut, 200, 98, 99, 0).unwrap(), 1);
+        assert_eq!(
+            exposure(&env, MarginMethod::Haircut, 200, 98, 99, 0).unwrap(),
+            1
+        );
         // Cash margin of 5 turns it into a seller exposure of 4.
-        assert_eq!(exposure(&env, MarginMethod::Haircut, 200, 98, 99, 5).unwrap(), -4);
+        assert_eq!(
+            exposure(&env, MarginMethod::Haircut, 200, 98, 99, 5).unwrap(),
+            -4
+        );
     }
 
     #[test]
     fn margin_ratio_exposure_matches_gmra_option_a() {
         let env = Env::default();
         // R = 100, MR = 102%, MV = 102: E = 0.
-        assert_eq!(exposure(&env, MarginMethod::MarginRatio, 10_200, 100, 102, 0).unwrap(), 0);
+        assert_eq!(
+            exposure(&env, MarginMethod::MarginRatio, 10_200, 100, 102, 0).unwrap(),
+            0
+        );
         // MV = 0: E would be 102 but is capped at R = 100.
-        assert_eq!(exposure(&env, MarginMethod::MarginRatio, 10_200, 100, 0, 0).unwrap(), 100);
+        assert_eq!(
+            exposure(&env, MarginMethod::MarginRatio, 10_200, 100, 0, 0).unwrap(),
+            100
+        );
     }
 
     #[test]

@@ -28,7 +28,12 @@ pub trait PriceAdapterInterface {
 /// Any refusal by the adapter (stale, deviating, frozen, unconfigured)
 /// becomes `PriceUnavailable`, so the calling action stops instead of using a
 /// bad price.
-pub fn fetch(env: &Env, adapter: &Address, asset: &Address, currency: &Symbol) -> Result<Price, RepoError> {
+pub fn fetch(
+    env: &Env,
+    adapter: &Address,
+    asset: &Address,
+    currency: &Symbol,
+) -> Result<Price, RepoError> {
     let client = PriceAdapterClient::new(env, adapter);
     let price = match client.try_price(asset) {
         Ok(Ok(price)) => price,

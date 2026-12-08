@@ -52,8 +52,16 @@ fn config(s: &Setup, mode: PriceMode) -> AssetPriceConfig {
     AssetPriceConfig {
         mode,
         quote: symbol_short!("USD"),
-        feed_id: if uses_feed { Some(s.feed_id.clone()) } else { None },
-        nav_publisher: if uses_nav { Some(s.publisher.clone()) } else { None },
+        feed_id: if uses_feed {
+            Some(s.feed_id.clone())
+        } else {
+            None
+        },
+        nav_publisher: if uses_nav {
+            Some(s.publisher.clone())
+        } else {
+            None
+        },
         max_feed_age: 3_600,
         max_nav_age: 86_400,
         max_deviation_bps: 50, // 0.5%
@@ -64,7 +72,8 @@ fn config(s: &Setup, mode: PriceMode) -> AssetPriceConfig {
 #[test]
 fn chainlink_price_is_served_when_fresh() {
     let s = setup();
-    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Chainlink));
+    s.adapter
+        .set_asset(&s.asset, &config(&s, PriceMode::Chainlink));
     s.proxy.set_round(&s.feed_id, &(ONE / 4), &(START - 60));
 
     let price = s.adapter.price(&s.asset);
@@ -77,38 +86,59 @@ fn chainlink_price_is_served_when_fresh() {
 #[test]
 fn stale_chainlink_price_is_refused() {
     let s = setup();
-    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Chainlink));
+    s.adapter
+        .set_asset(&s.asset, &config(&s, PriceMode::Chainlink));
     s.proxy.set_round(&s.feed_id, &ONE, &(START - 3_601));
-    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::FeedStale)));
+    assert_eq!(
+        s.adapter.try_price(&s.asset),
+        Err(Ok(PriceError::FeedStale))
+    );
 }
 
 #[test]
 fn future_and_non_positive_chainlink_answers_are_refused() {
     let s = setup();
-    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Chainlink));
+    s.adapter
+        .set_asset(&s.asset, &config(&s, PriceMode::Chainlink));
 
     s.proxy.set_round(&s.feed_id, &ONE, &(START + 600));
-    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::FeedFromFuture)));
+    assert_eq!(
+        s.adapter.try_price(&s.asset),
+        Err(Ok(PriceError::FeedFromFuture))
+    );
 
     s.proxy.set_round(&s.feed_id, &0, &START);
-    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::FeedNonPositive)));
+    assert_eq!(
+        s.adapter.try_price(&s.asset),
+        Err(Ok(PriceError::FeedNonPositive))
+    );
 
     s.proxy.set_round(&s.feed_id, &-ONE, &START);
-    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::FeedNonPositive)));
+    assert_eq!(
+        s.adapter.try_price(&s.asset),
+        Err(Ok(PriceError::FeedNonPositive))
+    );
 }
 
 #[test]
 fn missing_feed_data_is_reported_as_unavailable() {
     let s = setup();
-    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Chainlink));
-    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::FeedUnavailable)));
+    s.adapter
+        .set_asset(&s.asset, &config(&s, PriceMode::Chainlink));
+    assert_eq!(
+        s.adapter.try_price(&s.asset),
+        Err(Ok(PriceError::FeedUnavailable))
+    );
 }
 
 #[test]
 fn nav_price_requires_a_published_fresh_nav() {
     let s = setup();
     s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Nav));
-    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::NavMissing)));
+    assert_eq!(
+        s.adapter.try_price(&s.asset),
+        Err(Ok(PriceError::NavMissing))
+    );
 
     s.adapter.publish_nav(&s.asset, &ONE, &(START - 100));
     assert_eq!(s.adapter.price(&s.asset).value, ONE);
@@ -141,13 +171,15 @@ fn nav_publishing_rules() {
     );
     // A 6% jump exceeds the 5% step limit...
     assert_eq!(
-        s.adapter.try_publish_nav(&s.asset, &(ONE * 106 / 100), &START),
+        s.adapter
+            .try_publish_nav(&s.asset, &(ONE * 106 / 100), &START),
         Err(Ok(PriceError::NavMoveTooLarge))
     );
     // ...a 4% move is fine...
     s.adapter.publish_nav(&s.asset, &(ONE * 104 / 100), &START);
     // ...and the admin can override a large legitimate move.
-    s.adapter.override_nav(&s.asset, &(ONE * 80 / 100), &(START + 1));
+    s.adapter
+        .override_nav(&s.asset, &(ONE * 80 / 100), &(START + 1));
     assert_eq!(s.adapter.nav(&s.asset).unwrap().value, ONE * 80 / 100);
 }
 
@@ -164,10 +196,12 @@ fn only_the_configured_publisher_can_publish() {
 #[test]
 fn chainlink_with_nav_uses_the_lower_value_within_the_band() {
     let s = setup();
-    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::ChainlinkWithNav));
+    s.adapter
+        .set_asset(&s.asset, &config(&s, PriceMode::ChainlinkWithNav));
     s.adapter.publish_nav(&s.asset, &ONE, &(START - 10));
     // 0.3% below NAV: inside the 0.5% band.
-    s.proxy.set_round(&s.feed_id, &(ONE * 997 / 1000), &(START - 20));
+    s.proxy
+        .set_round(&s.feed_id, &(ONE * 997 / 1000), &(START - 20));
 
     let price = s.adapter.price(&s.asset);
     assert_eq!(price.value, ONE * 997 / 1000);
@@ -177,11 +211,15 @@ fn chainlink_with_nav_uses_the_lower_value_within_the_band() {
 #[test]
 fn chainlink_with_nav_refuses_a_wide_gap() {
     let s = setup();
-    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::ChainlinkWithNav));
+    s.adapter
+        .set_asset(&s.asset, &config(&s, PriceMode::ChainlinkWithNav));
     s.adapter.publish_nav(&s.asset, &ONE, &(START - 10));
     // A manipulated feed reading 10% above NAV.
     s.proxy.set_round(&s.feed_id, &(ONE * 110 / 100), &START);
-    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::DeviationTooHigh)));
+    assert_eq!(
+        s.adapter.try_price(&s.asset),
+        Err(Ok(PriceError::DeviationTooHigh))
+    );
 
     let check = s.adapter.check(&s.asset);
     assert_eq!(check.error_code, PriceError::DeviationTooHigh as u32);
@@ -193,10 +231,14 @@ fn chainlink_with_nav_refuses_a_wide_gap() {
 #[test]
 fn chainlink_with_nav_needs_both_sources_fresh() {
     let s = setup();
-    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::ChainlinkWithNav));
+    s.adapter
+        .set_asset(&s.asset, &config(&s, PriceMode::ChainlinkWithNav));
     s.proxy.set_round(&s.feed_id, &ONE, &START);
     // No NAV yet: no fallback to Chainlink alone.
-    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::NavMissing)));
+    assert_eq!(
+        s.adapter.try_price(&s.asset),
+        Err(Ok(PriceError::NavMissing))
+    );
 }
 
 #[test]
@@ -206,7 +248,10 @@ fn frozen_asset_is_refused_until_unfrozen() {
     s.adapter.publish_nav(&s.asset, &ONE, &START);
 
     s.adapter.set_frozen(&s.asset, &true);
-    assert_eq!(s.adapter.try_price(&s.asset), Err(Ok(PriceError::AssetFrozen)));
+    assert_eq!(
+        s.adapter.try_price(&s.asset),
+        Err(Ok(PriceError::AssetFrozen))
+    );
     s.adapter.set_frozen(&s.asset, &false);
     assert_eq!(s.adapter.price(&s.asset).value, ONE);
 }
@@ -217,19 +262,31 @@ fn invalid_configurations_are_rejected() {
 
     let mut c = config(&s, PriceMode::Chainlink);
     c.feed_id = None;
-    assert_eq!(s.adapter.try_set_asset(&s.asset, &c), Err(Ok(PriceError::InvalidConfig)));
+    assert_eq!(
+        s.adapter.try_set_asset(&s.asset, &c),
+        Err(Ok(PriceError::InvalidConfig))
+    );
 
     let mut c = config(&s, PriceMode::Nav);
     c.max_nav_age = 0;
-    assert_eq!(s.adapter.try_set_asset(&s.asset, &c), Err(Ok(PriceError::InvalidConfig)));
+    assert_eq!(
+        s.adapter.try_set_asset(&s.asset, &c),
+        Err(Ok(PriceError::InvalidConfig))
+    );
 
     let mut c = config(&s, PriceMode::ChainlinkWithNav);
     c.max_deviation_bps = 0;
-    assert_eq!(s.adapter.try_set_asset(&s.asset, &c), Err(Ok(PriceError::InvalidConfig)));
+    assert_eq!(
+        s.adapter.try_set_asset(&s.asset, &c),
+        Err(Ok(PriceError::InvalidConfig))
+    );
 
     let mut c = config(&s, PriceMode::Chainlink);
     c.nav_publisher = Some(s.publisher.clone());
-    assert_eq!(s.adapter.try_set_asset(&s.asset, &c), Err(Ok(PriceError::InvalidConfig)));
+    assert_eq!(
+        s.adapter.try_set_asset(&s.asset, &c),
+        Err(Ok(PriceError::InvalidConfig))
+    );
 
     assert_eq!(
         s.adapter.try_price(&Address::generate(&s.env)),

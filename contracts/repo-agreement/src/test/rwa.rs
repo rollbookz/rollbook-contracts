@@ -127,7 +127,8 @@ fn a_frozen_seller_cannot_block_the_buyers_close_out() {
 
     // The seller misses the repurchase, and the issuer freezes the seller.
     s.advance(30 * DAY + GRACE + 1);
-    s.adapter.publish_nav(&rwa.token.address, &PRICE_ONE, &s.now());
+    s.adapter
+        .publish_nav(&rwa.token.address, &PRICE_ONE, &s.now());
     rwa.token.set_address_frozen(&s.seller, &true, &s.admin);
 
     let record = s.repo.declare_default(&id);

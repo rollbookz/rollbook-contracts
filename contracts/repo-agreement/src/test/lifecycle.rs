@@ -23,8 +23,14 @@ fn seller_proposes_buyer_accepts_and_seller_repurchases_at_maturity() {
     let repo = s.repo.repo(&id);
     assert_eq!(repo.status, RepoStatus::Active);
     assert_eq!(repo.maturity, START + 30 * DAY);
-    assert_eq!(s.balance(&s.cash, &s.seller), seller_cash + terms.purchase_price);
-    assert_eq!(s.balance(&s.cash, &s.buyer), buyer_cash - terms.purchase_price);
+    assert_eq!(
+        s.balance(&s.cash, &s.seller),
+        seller_cash + terms.purchase_price
+    );
+    assert_eq!(
+        s.balance(&s.cash, &s.buyer),
+        buyer_cash - terms.purchase_price
+    );
     assert_eq!(s.balance(&s.fund, &s.contract()), terms.collateral_units);
 
     // Thirty days later the seller repurchases.
@@ -35,7 +41,10 @@ fn seller_proposes_buyer_accepts_and_seller_repurchases_at_maturity() {
     assert_eq!(paid, expected);
 
     assert_eq!(s.repo.repo(&id).status, RepoStatus::Closed);
-    assert_eq!(s.balance(&s.cash, &s.buyer), buyer_cash - terms.purchase_price + expected);
+    assert_eq!(
+        s.balance(&s.cash, &s.buyer),
+        buyer_cash - terms.purchase_price + expected
+    );
     assert_eq!(s.balance(&s.fund, &s.seller), seller_fund);
     assert_eq!(s.balance(&s.fund, &s.contract()), 0);
     assert_eq!(s.balance(&s.cash, &s.contract()), 0);
@@ -52,7 +61,10 @@ fn buyer_proposes_with_cash_in_escrow_and_seller_accepts() {
 
     s.repo.accept_repo(&id);
     assert_eq!(s.balance(&s.cash, &s.contract()), 0);
-    assert_eq!(s.balance(&s.cash, &s.seller), seller_cash + terms.purchase_price);
+    assert_eq!(
+        s.balance(&s.cash, &s.seller),
+        seller_cash + terms.purchase_price
+    );
     assert_eq!(s.balance(&s.fund, &s.contract()), terms.collateral_units);
 }
 
@@ -64,7 +76,10 @@ fn cancelling_a_proposal_refunds_the_escrow() {
     s.repo.cancel_repo(&id);
     assert_eq!(s.balance(&s.fund, &s.seller), before);
     assert_eq!(s.repo.repo(&id).status, RepoStatus::Cancelled);
-    assert_eq!(s.repo.try_accept_repo(&id), Err(Ok(RepoError::InvalidStatus)));
+    assert_eq!(
+        s.repo.try_accept_repo(&id),
+        Err(Ok(RepoError::InvalidStatus))
+    );
 }
 
 #[test]
@@ -72,7 +87,10 @@ fn an_expired_proposal_cannot_be_accepted() {
     let s = Setup::new();
     let id = s.repo.propose_repo(&s.seller, &s.terms(RepoKind::Fixed));
     s.advance(DAY + 1);
-    assert_eq!(s.repo.try_accept_repo(&id), Err(Ok(RepoError::ProposalExpired)));
+    assert_eq!(
+        s.repo.try_accept_repo(&id),
+        Err(Ok(RepoError::ProposalExpired))
+    );
 }
 
 #[test]
@@ -83,7 +101,10 @@ fn acceptance_checks_initial_margin_at_a_live_price() {
 
     // NAV falls 3% before acceptance: 1,030,000 x 0.97 x 0.98 < 1,000,000.
     s.set_nav(PRICE_ONE * 97 / 100);
-    assert_eq!(s.repo.try_accept_repo(&id), Err(Ok(RepoError::InsufficientCollateral)));
+    assert_eq!(
+        s.repo.try_accept_repo(&id),
+        Err(Ok(RepoError::InsufficientCollateral))
+    );
     // Nothing moved.
     assert_eq!(s.balance(&s.cash, &s.buyer), buyer_cash);
     assert_eq!(s.repo.repo(&id).status, RepoStatus::Proposed);
@@ -96,7 +117,10 @@ fn acceptance_fails_on_a_stale_price() {
     terms.expires_at = START + 5 * DAY;
     let id = s.repo.propose_repo(&s.seller, &terms);
     s.advance(3 * DAY); // NAV max age is 2 days
-    assert_eq!(s.repo.try_accept_repo(&id), Err(Ok(RepoError::PriceUnavailable)));
+    assert_eq!(
+        s.repo.try_accept_repo(&id),
+        Err(Ok(RepoError::PriceUnavailable))
+    );
 }
 
 #[test]
@@ -128,7 +152,12 @@ fn only_approved_counterparties_can_trade() {
     );
 
     // Approved, but not party to the agreement.
-    s.repo.set_counterparty(&outsider, &String::from_str(&s.env, "Test Bank C"), &String::from_str(&s.env, ""), &true);
+    s.repo.set_counterparty(
+        &outsider,
+        &String::from_str(&s.env, "Test Bank C"),
+        &String::from_str(&s.env, ""),
+        &true,
+    );
     assert_eq!(
         s.repo.try_propose_repo(&s.seller, &terms),
         Err(Ok(RepoError::AgreementPartyMismatch))
@@ -136,8 +165,16 @@ fn only_approved_counterparties_can_trade() {
 
     // Revoking an approval blocks acceptance of a pending proposal.
     let id = s.repo.propose_repo(&s.seller, &s.terms(RepoKind::Fixed));
-    s.repo.set_counterparty(&s.buyer, &String::from_str(&s.env, "Test Fund B"), &String::from_str(&s.env, ""), &false);
-    assert_eq!(s.repo.try_accept_repo(&id), Err(Ok(RepoError::CounterpartyNotApproved)));
+    s.repo.set_counterparty(
+        &s.buyer,
+        &String::from_str(&s.env, "Test Fund B"),
+        &String::from_str(&s.env, ""),
+        &false,
+    );
+    assert_eq!(
+        s.repo.try_accept_repo(&id),
+        Err(Ok(RepoError::CounterpartyNotApproved))
+    );
 }
 
 #[test]
@@ -171,17 +208,26 @@ fn trades_need_an_active_agreement() {
     );
     let mut terms = s.terms(RepoKind::Fixed);
     terms.agreement_id = unsigned;
-    assert_eq!(s.repo.try_propose_repo(&s.seller, &terms), Err(Ok(RepoError::AgreementNotActive)));
+    assert_eq!(
+        s.repo.try_propose_repo(&s.seller, &terms),
+        Err(Ok(RepoError::AgreementNotActive))
+    );
 
     // Only the counterparty can sign.
-    assert_eq!(s.repo.try_sign_agreement(&s.buyer, &unsigned), Err(Ok(RepoError::Unauthorized)));
+    assert_eq!(
+        s.repo.try_sign_agreement(&s.buyer, &unsigned),
+        Err(Ok(RepoError::Unauthorized))
+    );
     s.repo.sign_agreement(&s.seller, &unsigned);
     assert_eq!(s.repo.agreement(&unsigned).status, AgreementStatus::Active);
     s.repo.propose_repo(&s.seller, &terms);
 
     // A terminated agreement takes no new repos.
     s.repo.terminate_agreement(&s.buyer, &unsigned);
-    assert_eq!(s.repo.try_propose_repo(&s.seller, &terms), Err(Ok(RepoError::AgreementNotActive)));
+    assert_eq!(
+        s.repo.try_propose_repo(&s.seller, &terms),
+        Err(Ok(RepoError::AgreementNotActive))
+    );
 }
 
 #[test]
@@ -190,27 +236,45 @@ fn terms_are_validated() {
 
     let mut t = s.terms(RepoKind::Fixed);
     t.margin_bps = 50; // below the asset's 1% floor
-    assert_eq!(s.repo.try_propose_repo(&s.seller, &t), Err(Ok(RepoError::InvalidMargin)));
+    assert_eq!(
+        s.repo.try_propose_repo(&s.seller, &t),
+        Err(Ok(RepoError::InvalidMargin))
+    );
 
     let mut t = s.terms(RepoKind::Open);
     t.term_secs = 3_600;
-    assert_eq!(s.repo.try_propose_repo(&s.seller, &t), Err(Ok(RepoError::InvalidSchedule)));
+    assert_eq!(
+        s.repo.try_propose_repo(&s.seller, &t),
+        Err(Ok(RepoError::InvalidSchedule))
+    );
 
     let mut t = s.terms(RepoKind::Fixed);
     t.purchase_price = 0;
-    assert_eq!(s.repo.try_propose_repo(&s.seller, &t), Err(Ok(RepoError::InvalidAmount)));
+    assert_eq!(
+        s.repo.try_propose_repo(&s.seller, &t),
+        Err(Ok(RepoError::InvalidAmount))
+    );
 
     let mut t = s.terms(RepoKind::Fixed);
     t.rate_bps = 200_000;
-    assert_eq!(s.repo.try_propose_repo(&s.seller, &t), Err(Ok(RepoError::InvalidRate)));
+    assert_eq!(
+        s.repo.try_propose_repo(&s.seller, &t),
+        Err(Ok(RepoError::InvalidRate))
+    );
 
     let mut t = s.terms(RepoKind::Fixed);
     t.buyer = s.seller.clone();
-    assert_eq!(s.repo.try_propose_repo(&s.seller, &t), Err(Ok(RepoError::SameParty)));
+    assert_eq!(
+        s.repo.try_propose_repo(&s.seller, &t),
+        Err(Ok(RepoError::SameParty))
+    );
 
     let mut t = s.terms(RepoKind::Fixed);
     t.cash_asset = s.fund.clone();
-    assert_eq!(s.repo.try_propose_repo(&s.seller, &t), Err(Ok(RepoError::CashAssetNotEnabled)));
+    assert_eq!(
+        s.repo.try_propose_repo(&s.seller, &t),
+        Err(Ok(RepoError::CashAssetNotEnabled))
+    );
 }
 
 #[test]
@@ -219,7 +283,8 @@ fn pause_blocks_new_business_but_not_repurchase() {
     let id = s.open(&s.terms(RepoKind::Fixed));
     s.repo.set_paused(&true);
     assert_eq!(
-        s.repo.try_propose_repo(&s.seller, &s.terms(RepoKind::Fixed)),
+        s.repo
+            .try_propose_repo(&s.seller, &s.terms(RepoKind::Fixed)),
         Err(Ok(RepoError::Paused))
     );
     s.advance(30 * DAY);
@@ -237,7 +302,8 @@ fn negative_rates_lower_the_repurchase_price() {
     assert!(price < terms.purchase_price);
     assert_eq!(
         price,
-        terms.purchase_price - terms.purchase_price * 50 * (30 * DAY) as i128 / (10_000 * 360 * 86_400)
+        terms.purchase_price
+            - terms.purchase_price * 50 * (30 * DAY) as i128 / (10_000 * 360 * 86_400)
     );
 }
 
@@ -254,7 +320,8 @@ fn margin_ratio_method_follows_gmra_option_a() {
 
     terms.collateral_units = 1_020_000 * TOKEN;
     assert_eq!(
-        s.repo.try_accept_repo(&s.repo.propose_repo(&s.seller, &terms)),
+        s.repo
+            .try_accept_repo(&s.repo.propose_repo(&s.seller, &terms)),
         Err(Ok(RepoError::InsufficientCollateral))
     );
 }

@@ -134,7 +134,12 @@ impl RepoAgreement {
 
     /// Enables (or disables) a token as the cash leg. `currency` is what the
     /// token represents (e.g. `USD`); collateral prices must use the same.
-    pub fn set_cash_asset(env: Env, token: Address, currency: Symbol, enabled: bool) -> Result<(), RepoError> {
+    pub fn set_cash_asset(
+        env: Env,
+        token: Address,
+        currency: Symbol,
+        enabled: bool,
+    ) -> Result<(), RepoError> {
         require_admin(&env);
         let decimals = TokenClient::new(&env, &token).decimals();
         if decimals > 18 {
@@ -146,14 +151,24 @@ impl RepoAgreement {
             enabled,
         };
         storage::set_cash_asset(&env, &token, &info);
-        events::CashAssetUpdated { token, currency, enabled }.publish(&env);
+        events::CashAssetUpdated {
+            token,
+            currency,
+            enabled,
+        }
+        .publish(&env);
         Ok(())
     }
 
     /// Enables (or disables) a token as collateral, with the smallest haircut
     /// any repo may apply to it. The token also needs a price configuration in
     /// the price adapter.
-    pub fn set_collateral_asset(env: Env, token: Address, min_haircut_bps: u32, enabled: bool) -> Result<(), RepoError> {
+    pub fn set_collateral_asset(
+        env: Env,
+        token: Address,
+        min_haircut_bps: u32,
+        enabled: bool,
+    ) -> Result<(), RepoError> {
         require_admin(&env);
         if min_haircut_bps as i128 >= math::BPS {
             return Err(RepoError::InvalidMargin);
@@ -259,7 +274,11 @@ impl RepoAgreement {
         agreement.status = AgreementStatus::Active;
         agreement.signed_at = env.ledger().timestamp();
         storage::set_agreement(&env, &agreement);
-        events::AgreementSigned { id, signed_by: signer }.publish(&env);
+        events::AgreementSigned {
+            id,
+            signed_by: signer,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -349,7 +368,13 @@ impl RepoAgreement {
         // balance, frozen account...) the whole proposal is rolled back.
         let this = env.current_contract_address();
         if proposer == repo.seller {
-            send(&env, &repo.collateral_asset, &repo.seller, &this, repo.collateral_units);
+            send(
+                &env,
+                &repo.collateral_asset,
+                &repo.seller,
+                &this,
+                repo.collateral_units,
+            );
         } else {
             send(&env, &repo.cash_asset, &repo.buyer, &this, repo.principal);
         }
@@ -383,7 +408,13 @@ impl RepoAgreement {
 
         let this = env.current_contract_address();
         if repo.proposer == repo.seller {
-            send(&env, &repo.collateral_asset, &this, &repo.seller, repo.collateral_units);
+            send(
+                &env,
+                &repo.collateral_asset,
+                &this,
+                &repo.seller,
+                repo.collateral_units,
+            );
         } else {
             send(&env, &repo.cash_asset, &this, &repo.buyer, repo.principal);
         }
@@ -408,7 +439,11 @@ impl RepoAgreement {
             return Err(RepoError::ProposalExpired);
         }
         let seller_proposed = repo.proposer == repo.seller;
-        let acceptor = if seller_proposed { repo.buyer.clone() } else { repo.seller.clone() };
+        let acceptor = if seller_proposed {
+            repo.buyer.clone()
+        } else {
+            repo.seller.clone()
+        };
         acceptor.require_auth();
 
         // Re-check everything that may have changed since the proposal.
@@ -449,11 +484,23 @@ impl RepoAgreement {
         let this = env.current_contract_address();
         if seller_proposed {
             // Collateral is already in escrow; the buyer pays the seller.
-            send(&env, &repo.cash_asset, &repo.buyer, &repo.seller, repo.principal);
+            send(
+                &env,
+                &repo.cash_asset,
+                &repo.buyer,
+                &repo.seller,
+                repo.principal,
+            );
         } else {
             // Cash is already in escrow; the seller delivers collateral and
             // the escrowed cash is released to the seller.
-            send(&env, &repo.collateral_asset, &repo.seller, &this, repo.collateral_units);
+            send(
+                &env,
+                &repo.collateral_asset,
+                &repo.seller,
+                &this,
+                repo.collateral_units,
+            );
             send(&env, &repo.cash_asset, &this, &repo.seller, repo.principal);
         }
 
@@ -500,12 +547,30 @@ impl RepoAgreement {
 
         // Delivery versus payment, in reverse.
         let this = env.current_contract_address();
-        send(&env, &repo.cash_asset, &repo.seller, &repo.buyer, seller_pays);
+        send(
+            &env,
+            &repo.cash_asset,
+            &repo.seller,
+            &repo.buyer,
+            seller_pays,
+        );
         send(&env, &repo.cash_asset, &this, &repo.buyer, margin_applied);
         send(&env, &repo.cash_asset, &this, &repo.seller, margin_refund);
-        send(&env, &repo.collateral_asset, &this, &repo.seller, repo.collateral_units);
+        send(
+            &env,
+            &repo.collateral_asset,
+            &this,
+            &repo.seller,
+            repo.collateral_units,
+        );
         if let Some(pending) = pending {
-            send(&env, &pending.new_asset, &this, &repo.seller, pending.new_units);
+            send(
+                &env,
+                &pending.new_asset,
+                &this,
+                &repo.seller,
+                pending.new_units,
+            );
         }
 
         events::RepoRepurchased {
@@ -584,7 +649,12 @@ impl RepoAgreement {
         .publish(&env);
 
         if valuation.exposure > repo.min_transfer && storage::margin_call(&env, id).is_none() {
-            open_margin_call(&env, &repo, valuation.exposure, &env.current_contract_address())?;
+            open_margin_call(
+                &env,
+                &repo,
+                valuation.exposure,
+                &env.current_contract_address(),
+            )?;
         }
         Ok(())
     }
@@ -668,7 +738,13 @@ impl RepoAgreement {
         let before = current_exposure(&env, &config, &repo).ok();
         repo.collateral_units += units;
         storage::set_repo(&env, &repo);
-        send(&env, &repo.collateral_asset, &repo.seller, &env.current_contract_address(), units);
+        send(
+            &env,
+            &repo.collateral_asset,
+            &repo.seller,
+            &env.current_contract_address(),
+            units,
+        );
         events::MarginPosted { id, units, cash: 0 }.publish(&env);
 
         let after = current_exposure(&env, &config, &repo).ok();
@@ -691,8 +767,19 @@ impl RepoAgreement {
 
         repo.cash_margin += amount;
         storage::set_repo(&env, &repo);
-        send(&env, &repo.cash_asset, &repo.seller, &env.current_contract_address(), amount);
-        events::MarginPosted { id, units: 0, cash: amount }.publish(&env);
+        send(
+            &env,
+            &repo.cash_asset,
+            &repo.seller,
+            &env.current_contract_address(),
+            amount,
+        );
+        events::MarginPosted {
+            id,
+            units: 0,
+            cash: amount,
+        }
+        .publish(&env);
 
         // Cash reduces exposure one-for-one, with or without a price.
         let after = current_exposure(&env, &config, &repo).ok();
@@ -703,7 +790,12 @@ impl RepoAgreement {
     /// The seller takes back excess collateral and/or cash margin. Allowed
     /// only with no margin call outstanding, and only if the repo stays fully
     /// collateralised afterwards.
-    pub fn withdraw_excess(env: Env, id: u64, units: i128, cash: i128) -> Result<Exposure, RepoError> {
+    pub fn withdraw_excess(
+        env: Env,
+        id: u64,
+        units: i128,
+        cash: i128,
+    ) -> Result<Exposure, RepoError> {
         if units < 0 || cash < 0 || (units == 0 && cash == 0) {
             return Err(RepoError::InvalidAmount);
         }
@@ -791,8 +883,19 @@ impl RepoAgreement {
             requested_at: env.ledger().timestamp(),
         };
         storage::set_substitution(&env, id, &pending);
-        send(&env, &new_asset, &repo.seller, &env.current_contract_address(), new_units);
-        events::SubstitutionRequested { id, new_asset, new_units }.publish(&env);
+        send(
+            &env,
+            &new_asset,
+            &repo.seller,
+            &env.current_contract_address(),
+            new_units,
+        );
+        events::SubstitutionRequested {
+            id,
+            new_asset,
+            new_units,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -833,7 +936,13 @@ impl RepoAgreement {
             events::MarginCallMet { id }.publish(&env);
         }
 
-        send(&env, &old_asset, &env.current_contract_address(), &repo.seller, old_units);
+        send(
+            &env,
+            &old_asset,
+            &env.current_contract_address(),
+            &repo.seller,
+            old_units,
+        );
         events::SubstitutionApproved {
             id,
             old_asset,
@@ -895,10 +1004,16 @@ impl RepoAgreement {
 
         let now = env.ledger().timestamp();
         let repurchase_price = repurchase_price_at(&env, &repo, now)?;
-        let cash = storage::cash_asset(&env, &repo.cash_asset).ok_or(RepoError::CashAssetNotEnabled)?;
+        let cash =
+            storage::cash_asset(&env, &repo.cash_asset).ok_or(RepoError::CashAssetNotEnabled)?;
         let collateral = storage::collateral_asset(&env, &repo.collateral_asset)
             .ok_or(RepoError::CollateralNotEnabled)?;
-        let price = oracle::fetch(&env, &config.price_adapter, &repo.collateral_asset, &cash.currency)?;
+        let price = oracle::fetch(
+            &env,
+            &config.price_adapter,
+            &repo.collateral_asset,
+            &cash.currency,
+        )?;
 
         // 1. Cash margin first.
         let cash_applied = core::cmp::min(repo.cash_margin, repurchase_price);
@@ -906,14 +1021,24 @@ impl RepoAgreement {
         let still_owed = repurchase_price - cash_applied;
 
         // 2. Then collateral, up to what is still owed.
-        let mut units_to_buyer =
-            math::units_for_value(&env, still_owed, price.value, collateral.decimals, cash.decimals)?;
+        let mut units_to_buyer = math::units_for_value(
+            &env,
+            still_owed,
+            price.value,
+            collateral.decimals,
+            cash.decimals,
+        )?;
         if units_to_buyer > repo.collateral_units {
             units_to_buyer = repo.collateral_units;
         }
         let units_to_seller = repo.collateral_units - units_to_buyer;
-        let value_to_buyer =
-            math::market_value(&env, units_to_buyer, price.value, collateral.decimals, cash.decimals)?;
+        let value_to_buyer = math::market_value(
+            &env,
+            units_to_buyer,
+            price.value,
+            collateral.decimals,
+            cash.decimals,
+        )?;
         let shortfall = core::cmp::max(0, still_owed - value_to_buyer);
 
         repo.status = RepoStatus::Defaulted;
@@ -924,16 +1049,23 @@ impl RepoAgreement {
         // Pay the buyer. These transfers must succeed.
         let this = env.current_contract_address();
         send(&env, &repo.cash_asset, &this, &repo.buyer, cash_applied);
-        send(&env, &repo.collateral_asset, &this, &repo.buyer, units_to_buyer);
+        send(
+            &env,
+            &repo.collateral_asset,
+            &this,
+            &repo.buyer,
+            units_to_buyer,
+        );
 
         // Return the seller's surplus. A frozen or de-listed seller must not
         // block the buyer's close-out, so failures are recorded for a later
         // claim instead of reverting.
-        let seller_units_pending = if try_send(&env, &repo.collateral_asset, &repo.seller, units_to_seller) {
-            0
-        } else {
-            units_to_seller
-        };
+        let seller_units_pending =
+            if try_send(&env, &repo.collateral_asset, &repo.seller, units_to_seller) {
+                0
+            } else {
+                units_to_seller
+            };
         let seller_cash_pending = if try_send(&env, &repo.cash_asset, &repo.seller, cash_returned) {
             0
         } else {
@@ -984,7 +1116,10 @@ impl RepoAgreement {
         repo.seller.require_auth();
         let mut record = storage::close_out(&env, id).ok_or(RepoError::NothingToClaim)?;
         let pending_substitution = storage::substitution(&env, id);
-        if record.seller_units_pending == 0 && record.seller_cash_pending == 0 && pending_substitution.is_none() {
+        if record.seller_units_pending == 0
+            && record.seller_cash_pending == 0
+            && pending_substitution.is_none()
+        {
             return Err(RepoError::NothingToClaim);
         }
 
@@ -999,7 +1134,13 @@ impl RepoAgreement {
         send(&env, &repo.collateral_asset, &this, &repo.seller, units);
         send(&env, &repo.cash_asset, &this, &repo.seller, cash);
         if let Some(pending) = pending_substitution {
-            send(&env, &pending.new_asset, &this, &repo.seller, pending.new_units);
+            send(
+                &env,
+                &pending.new_asset,
+                &this,
+                &repo.seller,
+                pending.new_units,
+            );
         }
         events::CloseOutClaimed { id, units, cash }.publish(&env);
         Ok(())
@@ -1092,7 +1233,11 @@ fn rolling_finished(repo: &Repo) -> bool {
     repo.rolling_stopped || (repo.max_rolls > 0 && repo.roll_count >= repo.max_rolls)
 }
 
-fn require_enabled_assets(env: &Env, cash: &Address, collateral: &Address) -> Result<(), RepoError> {
+fn require_enabled_assets(
+    env: &Env,
+    cash: &Address,
+    collateral: &Address,
+) -> Result<(), RepoError> {
     storage::cash_asset(env, cash)
         .filter(|c| c.enabled)
         .ok_or(RepoError::CashAssetNotEnabled)?;
@@ -1127,7 +1272,11 @@ fn validate_terms(env: &Env, terms: &RepoTerms) -> Result<(), RepoError> {
     if terms.purchase_price <= 0 || terms.collateral_units <= 0 || terms.min_transfer < 0 {
         return Err(RepoError::InvalidAmount);
     }
-    if !math::margin_is_valid(terms.margin_method, terms.margin_bps, collateral.min_haircut_bps) {
+    if !math::margin_is_valid(
+        terms.margin_method,
+        terms.margin_bps,
+        collateral.min_haircut_bps,
+    ) {
         return Err(RepoError::InvalidMargin);
     }
     if (terms.rate_bps as i64).abs() > MAX_RATE_BPS {
@@ -1147,7 +1296,8 @@ fn validate_terms(env: &Env, terms: &RepoTerms) -> Result<(), RepoError> {
 /// Purchase price plus the price differential accrued to `now`.
 fn repurchase_price_at(env: &Env, repo: &Repo, now: u64) -> Result<i128, RepoError> {
     let elapsed = now.saturating_sub(repo.accrual_start);
-    let differential = math::price_differential(env, repo.principal, repo.rate_bps, repo.day_count, elapsed)?;
+    let differential =
+        math::price_differential(env, repo.principal, repo.rate_bps, repo.day_count, elapsed)?;
     Ok(core::cmp::max(0, repo.principal + differential))
 }
 
@@ -1181,12 +1331,21 @@ fn value_position(
     // Existing positions stay valued even if an asset was later disabled for
     // new business, so look the assets up without the `enabled` filter.
     let cash = storage::cash_asset(env, &repo.cash_asset).ok_or(RepoError::CashAssetNotEnabled)?;
-    let collateral = storage::collateral_asset(env, collateral_asset).ok_or(RepoError::CollateralNotEnabled)?;
+    let collateral =
+        storage::collateral_asset(env, collateral_asset).ok_or(RepoError::CollateralNotEnabled)?;
     let price = oracle::fetch(env, &config.price_adapter, collateral_asset, &cash.currency)?;
 
-    let market_value = math::market_value(env, units, price.value, collateral.decimals, cash.decimals)?;
+    let market_value =
+        math::market_value(env, units, price.value, collateral.decimals, cash.decimals)?;
     let adjusted_value = math::adjusted_value(env, repo.margin_method, margin_bps, market_value)?;
-    let exposure = math::exposure(env, repo.margin_method, margin_bps, repurchase_price, market_value, cash_margin)?;
+    let exposure = math::exposure(
+        env,
+        repo.margin_method,
+        margin_bps,
+        repurchase_price,
+        market_value,
+        cash_margin,
+    )?;
     let units_to_cure = math::units_to_cure(
         env,
         repo.margin_method,
@@ -1209,7 +1368,12 @@ fn value_position(
     })
 }
 
-fn open_margin_call(env: &Env, repo: &Repo, amount: i128, issued_by: &Address) -> Result<MarginCall, RepoError> {
+fn open_margin_call(
+    env: &Env,
+    repo: &Repo,
+    amount: i128,
+    issued_by: &Address,
+) -> Result<MarginCall, RepoError> {
     let agreement = storage::agreement(env, repo.agreement_id)?;
     let now = env.ledger().timestamp();
     let call = MarginCall {
@@ -1233,7 +1397,12 @@ fn open_margin_call(env: &Env, repo: &Repo, amount: i128, issued_by: &Address) -
 /// Credits a delivery against an outstanding margin call. The call is met
 /// when the value delivered reaches the amount called (GMRA para 4(a)), or
 /// when the remaining deficit is within the minimum transfer amount.
-fn update_margin_call(env: &Env, repo: &Repo, reduction: Option<i128>, exposure_after: Option<i128>) {
+fn update_margin_call(
+    env: &Env,
+    repo: &Repo,
+    reduction: Option<i128>,
+    exposure_after: Option<i128>,
+) {
     let mut call = match storage::margin_call(env, repo.id) {
         Some(call) => call,
         None => return,
@@ -1259,7 +1428,8 @@ fn detect_default(env: &Env, config: &Config, repo: &Repo) -> Result<DefaultReas
 
     // Failure to repurchase. A rolling repo that has not been stopped rolls
     // on instead of maturing, so it cannot be in repurchase default.
-    let has_final_date = repo.maturity != 0 && (repo.kind != RepoKind::Rolling || rolling_finished(repo));
+    let has_final_date =
+        repo.maturity != 0 && (repo.kind != RepoKind::Rolling || rolling_finished(repo));
     if has_final_date {
         let agreement = storage::agreement(env, repo.agreement_id)?;
         if now > repo.maturity + agreement.terms.repurchase_grace_secs {

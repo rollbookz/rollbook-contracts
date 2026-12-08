@@ -14,7 +14,10 @@ fn missed_margin_call_lets_the_buyer_close_out_against_the_collateral() {
     s.set_nav(PRICE_ONE * 98 / 100);
     s.repo.issue_margin_call(&s.keeper, &id);
     assert_eq!(s.repo.default_reason(&id), DefaultReason::None);
-    assert_eq!(s.repo.try_declare_default(&id), Err(Ok(RepoError::NotInDefault)));
+    assert_eq!(
+        s.repo.try_declare_default(&id),
+        Err(Ok(RepoError::NotInDefault))
+    );
 
     // The deadline passes with nothing delivered.
     s.advance(MARGIN_DEADLINE + 1);
@@ -35,7 +38,10 @@ fn missed_margin_call_lets_the_buyer_close_out_against_the_collateral() {
     assert_eq!(record.units_to_seller, 1_030_000 * TOKEN - expected_units);
     assert_eq!(record.shortfall, 0);
     assert_eq!(s.balance(&s.fund, &s.buyer), buyer_fund + expected_units);
-    assert_eq!(s.balance(&s.fund, &s.seller), seller_fund + record.units_to_seller);
+    assert_eq!(
+        s.balance(&s.fund, &s.seller),
+        seller_fund + record.units_to_seller
+    );
     assert_eq!(s.balance(&s.fund, &s.contract()), 0);
     assert_eq!(s.repo.repo(&id).status, RepoStatus::Defaulted);
     assert_eq!(s.repo.close_out(&id).unwrap(), record);
@@ -116,5 +122,8 @@ fn close_out_needs_a_valid_price() {
     let id = s.open(&s.terms(RepoKind::Fixed));
     s.advance(30 * DAY + GRACE + 1);
     // NAV is stale (published at the start).
-    assert_eq!(s.repo.try_declare_default(&id), Err(Ok(RepoError::PriceUnavailable)));
+    assert_eq!(
+        s.repo.try_declare_default(&id),
+        Err(Ok(RepoError::PriceUnavailable))
+    );
 }

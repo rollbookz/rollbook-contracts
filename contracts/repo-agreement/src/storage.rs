@@ -161,7 +161,9 @@ pub fn set_substitution(env: &Env, id: u64, pending: &PendingSubstitution) {
 }
 
 pub fn clear_substitution(env: &Env, id: u64) {
-    env.storage().persistent().remove(&DataKey::Substitution(id));
+    env.storage()
+        .persistent()
+        .remove(&DataKey::Substitution(id));
 }
 
 pub fn close_out(env: &Env, id: u64) -> Option<CloseOut> {

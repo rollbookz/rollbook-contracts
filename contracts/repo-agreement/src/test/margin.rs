@@ -12,7 +12,10 @@ fn a_price_drop_creates_a_margin_call_that_securities_can_meet() {
 
     // Healthy at the start: 1,030,000 x 1.00 x 0.98 = 1,009,400 covers 1,000,000.
     assert_eq!(s.repo.exposure(&id).exposure, -9_400 * TOKEN);
-    assert_eq!(s.repo.try_issue_margin_call(&s.keeper, &id), Err(Ok(RepoError::NoMarginDeficit)));
+    assert_eq!(
+        s.repo.try_issue_margin_call(&s.keeper, &id),
+        Err(Ok(RepoError::NoMarginDeficit))
+    );
 
     // NAV falls 3%: 1,030,000 x 0.97 x 0.98 = 979,118. Exposure 20,882.
     s.set_nav(PRICE_ONE * 97 / 100);
@@ -21,13 +24,22 @@ fn a_price_drop_creates_a_margin_call_that_securities_can_meet() {
 
     // Only the buyer or the keeper may call.
     let stranger = Address::generate(&s.env);
-    assert_eq!(s.repo.try_issue_margin_call(&stranger, &id), Err(Ok(RepoError::Unauthorized)));
-    assert_eq!(s.repo.try_issue_margin_call(&s.seller, &id), Err(Ok(RepoError::Unauthorized)));
+    assert_eq!(
+        s.repo.try_issue_margin_call(&stranger, &id),
+        Err(Ok(RepoError::Unauthorized))
+    );
+    assert_eq!(
+        s.repo.try_issue_margin_call(&s.seller, &id),
+        Err(Ok(RepoError::Unauthorized))
+    );
 
     let call = s.repo.issue_margin_call(&s.keeper, &id);
     assert_eq!(call.amount, 20_882 * TOKEN);
     assert_eq!(call.deadline, s.now() + MARGIN_DEADLINE);
-    assert_eq!(s.repo.try_issue_margin_call(&s.buyer, &id), Err(Ok(RepoError::MarginCallOutstanding)));
+    assert_eq!(
+        s.repo.try_issue_margin_call(&s.buyer, &id),
+        Err(Ok(RepoError::MarginCallOutstanding))
+    );
 
     // Half the units leave the call open...
     let half = e.units_to_cure / 2;
@@ -39,7 +51,10 @@ fn a_price_drop_creates_a_margin_call_that_securities_can_meet() {
     s.repo.post_margin(&id, &(e.units_to_cure - half));
     assert!(s.repo.margin_call(&id).is_none());
     assert!(s.repo.exposure(&id).exposure <= 0);
-    assert_eq!(s.repo.repo(&id).collateral_units, 1_030_000 * TOKEN + e.units_to_cure);
+    assert_eq!(
+        s.repo.repo(&id).collateral_units,
+        1_030_000 * TOKEN + e.units_to_cure
+    );
 }
 
 #[test]
@@ -59,7 +74,10 @@ fn cash_margin_meets_a_call_and_is_applied_at_repurchase() {
     s.advance(30 * DAY);
     let seller_before = s.balance(&s.cash, &s.seller);
     let price = s.repo.repurchase(&id);
-    assert_eq!(s.balance(&s.cash, &s.seller), seller_before - (price - call.amount));
+    assert_eq!(
+        s.balance(&s.cash, &s.seller),
+        seller_before - (price - call.amount)
+    );
     assert_eq!(s.balance(&s.cash, &s.buyer), buyer_start + price);
     assert_eq!(s.balance(&s.cash, &s.contract()), 0);
 }
@@ -71,7 +89,10 @@ fn deficits_within_the_minimum_transfer_amount_do_not_trigger_a_call() {
     // 1,030,000 x 0.99 x 0.98 = 999,306: a deficit of 694, below the 1,000 MTA.
     s.set_nav(PRICE_ONE * 99 / 100);
     assert_eq!(s.repo.exposure(&id).exposure, 694 * TOKEN);
-    assert_eq!(s.repo.try_issue_margin_call(&s.keeper, &id), Err(Ok(RepoError::NoMarginDeficit)));
+    assert_eq!(
+        s.repo.try_issue_margin_call(&s.keeper, &id),
+        Err(Ok(RepoError::NoMarginDeficit))
+    );
 }
 
 #[test]
@@ -128,8 +149,14 @@ fn margin_actions_need_a_valid_price() {
     let s = Setup::new();
     let id = s.open(&s.terms(RepoKind::Fixed));
     s.adapter.set_frozen(&s.fund, &true);
-    assert_eq!(s.repo.try_exposure(&id), Err(Ok(RepoError::PriceUnavailable)));
-    assert_eq!(s.repo.try_issue_margin_call(&s.keeper, &id), Err(Ok(RepoError::PriceUnavailable)));
+    assert_eq!(
+        s.repo.try_exposure(&id),
+        Err(Ok(RepoError::PriceUnavailable))
+    );
+    assert_eq!(
+        s.repo.try_issue_margin_call(&s.keeper, &id),
+        Err(Ok(RepoError::PriceUnavailable))
+    );
     // Posting margin still works: it can only help the buyer.
     s.repo.post_cash_margin(&id, &TOKEN);
 }

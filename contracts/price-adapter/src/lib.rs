@@ -87,7 +87,11 @@ impl PriceAdapter {
         new_admin.require_auth();
         storage::set_admin(&env, &new_admin);
         storage::extend_instance(&env);
-        events::AdminChanged { old_admin: admin, new_admin }.publish(&env);
+        events::AdminChanged {
+            old_admin: admin,
+            new_admin,
+        }
+        .publish(&env);
     }
 
     pub fn set_chainlink_proxy(env: Env, proxy: Address) {
@@ -103,7 +107,12 @@ impl PriceAdapter {
         validate_config(&config)?;
         storage::set_config(&env, &asset, &config);
         storage::extend_instance(&env);
-        events::AssetConfigured { asset, mode: config.mode, quote: config.quote }.publish(&env);
+        events::AssetConfigured {
+            asset,
+            mode: config.mode,
+            quote: config.quote,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -150,7 +159,12 @@ impl PriceAdapter {
     ///
     /// * `value` - NAV per whole token in the quote currency, 18 decimals.
     /// * `as_of` - the valuation time this NAV refers to (Unix seconds).
-    pub fn publish_nav(env: Env, asset: Address, value: i128, as_of: u64) -> Result<(), PriceError> {
+    pub fn publish_nav(
+        env: Env,
+        asset: Address,
+        value: i128,
+        as_of: u64,
+    ) -> Result<(), PriceError> {
         let config = storage::config(&env, &asset).ok_or(PriceError::NotConfigured)?;
         let publisher = config.nav_publisher.clone().ok_or(PriceError::NavNotUsed)?;
         publisher.require_auth();
@@ -164,7 +178,12 @@ impl PriceAdapter {
     /// Admin escape hatch for a legitimate NAV move larger than
     /// `max_nav_move_bps` (or to correct a bad value). Still requires a
     /// positive value and an `as_of` that is not in the future.
-    pub fn override_nav(env: Env, asset: Address, value: i128, as_of: u64) -> Result<(), PriceError> {
+    pub fn override_nav(
+        env: Env,
+        asset: Address,
+        value: i128,
+        as_of: u64,
+    ) -> Result<(), PriceError> {
         storage::admin(&env).require_auth();
         let config = storage::config(&env, &asset).ok_or(PriceError::NotConfigured)?;
         if config.nav_publisher.is_none() {
@@ -192,7 +211,10 @@ impl PriceAdapter {
     /// price that would be served, and the error code if it would be refused.
     pub fn check(env: Env, asset: Address) -> PriceCheck {
         let evaluation = evaluate(&env, &asset);
-        let empty = SourceReading { value: 0, timestamp: 0 };
+        let empty = SourceReading {
+            value: 0,
+            timestamp: 0,
+        };
         let (price, timestamp, error_code) = match evaluation.price {
             Ok(price) => (price.value, price.timestamp, 0),
             Err(error) => (0, 0, error as u32),
@@ -213,7 +235,10 @@ impl PriceAdapter {
 
 /// Checks that a configuration has what its mode needs.
 fn validate_config(config: &AssetPriceConfig) -> Result<(), PriceError> {
-    let uses_feed = matches!(config.mode, PriceMode::Chainlink | PriceMode::ChainlinkWithNav);
+    let uses_feed = matches!(
+        config.mode,
+        PriceMode::Chainlink | PriceMode::ChainlinkWithNav
+    );
     let uses_nav = matches!(config.mode, PriceMode::Nav | PriceMode::ChainlinkWithNav);
 
     if uses_feed && (config.feed_id.is_none() || config.max_feed_age == 0) {
@@ -310,7 +335,10 @@ fn evaluate(env: &Env, asset: &Address) -> Evaluation {
     };
     let now = env.ledger().timestamp();
 
-    let uses_feed = matches!(config.mode, PriceMode::Chainlink | PriceMode::ChainlinkWithNav);
+    let uses_feed = matches!(
+        config.mode,
+        PriceMode::Chainlink | PriceMode::ChainlinkWithNav
+    );
     let uses_nav = matches!(config.mode, PriceMode::Nav | PriceMode::ChainlinkWithNav);
 
     // 1. Collect raw readings.
@@ -342,11 +370,23 @@ fn evaluate(env: &Env, asset: &Address) -> Evaluation {
         }
         if let Some(reading) = feed_reading {
             let reading = reading?;
-            check_fresh(now, reading.timestamp, config.max_feed_age, PriceError::FeedStale, PriceError::FeedFromFuture)?;
+            check_fresh(
+                now,
+                reading.timestamp,
+                config.max_feed_age,
+                PriceError::FeedStale,
+                PriceError::FeedFromFuture,
+            )?;
         }
         if let Some(reading) = nav_reading {
             let reading = reading?;
-            check_fresh(now, reading.timestamp, config.max_nav_age, PriceError::NavStale, PriceError::NavFromFuture)?;
+            check_fresh(
+                now,
+                reading.timestamp,
+                config.max_nav_age,
+                PriceError::NavStale,
+                PriceError::NavFromFuture,
+            )?;
         }
 
         let (value, timestamp) = match config.mode {

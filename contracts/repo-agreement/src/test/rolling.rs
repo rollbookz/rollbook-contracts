@@ -11,7 +11,10 @@ fn the_keeper_rolls_hourly_and_capitalises_interest() {
     assert_eq!(s.repo.repo(&id).maturity, START + 3_600);
 
     // Too early.
-    assert_eq!(s.repo.try_roll(&s.keeper, &id), Err(Ok(RepoError::NotMatured)));
+    assert_eq!(
+        s.repo.try_roll(&s.keeper, &id),
+        Err(Ok(RepoError::NotMatured))
+    );
 
     let mut principal = terms.purchase_price;
     for n in 1..=3u32 {
@@ -37,7 +40,10 @@ fn either_party_can_stop_rolling_and_the_seller_then_repurchases() {
 
     s.repo.stop_rolling(&s.buyer, &id);
     s.advance(3_600);
-    assert_eq!(s.repo.try_roll(&s.keeper, &id), Err(Ok(RepoError::RollingStopped)));
+    assert_eq!(
+        s.repo.try_roll(&s.keeper, &id),
+        Err(Ok(RepoError::RollingStopped))
+    );
     s.repo.repurchase(&id);
 }
 
@@ -52,7 +58,10 @@ fn rolls_stop_at_the_roll_limit() {
         s.repo.roll(&s.keeper, &id);
     }
     s.advance(3_600);
-    assert_eq!(s.repo.try_roll(&s.keeper, &id), Err(Ok(RepoError::RollingStopped)));
+    assert_eq!(
+        s.repo.try_roll(&s.keeper, &id),
+        Err(Ok(RepoError::RollingStopped))
+    );
 }
 
 #[test]
@@ -74,7 +83,10 @@ fn an_overdue_margin_call_blocks_the_next_roll() {
     s.set_nav(PRICE_ONE * 97 / 100);
     s.repo.issue_margin_call(&s.keeper, &id);
     s.advance(MARGIN_DEADLINE + 1);
-    assert_eq!(s.repo.try_roll(&s.keeper, &id), Err(Ok(RepoError::MarginCallOverdue)));
+    assert_eq!(
+        s.repo.try_roll(&s.keeper, &id),
+        Err(Ok(RepoError::MarginCallOverdue))
+    );
 }
 
 #[test]
@@ -82,8 +94,14 @@ fn rolling_needs_a_valid_price_and_an_authorised_caller() {
     let s = Setup::new();
     let id = s.open(&s.terms(RepoKind::Rolling));
     s.advance(3 * DAY); // the NAV is now stale
-    assert_eq!(s.repo.try_roll(&s.keeper, &id), Err(Ok(RepoError::PriceUnavailable)));
-    assert_eq!(s.repo.try_roll(&s.admin, &id), Err(Ok(RepoError::Unauthorized)));
+    assert_eq!(
+        s.repo.try_roll(&s.keeper, &id),
+        Err(Ok(RepoError::PriceUnavailable))
+    );
+    assert_eq!(
+        s.repo.try_roll(&s.admin, &id),
+        Err(Ok(RepoError::Unauthorized))
+    );
 }
 
 #[test]

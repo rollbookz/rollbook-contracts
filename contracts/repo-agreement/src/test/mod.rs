@@ -31,8 +31,8 @@ use rollbook_price_adapter::{
 };
 
 use crate::{
-    AgreementKind, AgreementTerms, DayCount, MarginMethod, RepoAgreement, RepoAgreementClient, RepoKind,
-    RepoTerms,
+    AgreementKind, AgreementTerms, DayCount, MarginMethod, RepoAgreement, RepoAgreementClient,
+    RepoKind, RepoTerms,
 };
 
 /// 1.0 at 18 decimals (prices).
@@ -85,9 +85,15 @@ impl<'a> Setup<'a> {
         let proxy = MockChainlinkProxyClient::new(&env, &proxy_id);
 
         // Tokens.
-        let cash = env.register_stellar_asset_contract_v2(issuer.clone()).address();
-        let fund = env.register_stellar_asset_contract_v2(issuer.clone()).address();
-        let alt = env.register_stellar_asset_contract_v2(issuer.clone()).address();
+        let cash = env
+            .register_stellar_asset_contract_v2(issuer.clone())
+            .address();
+        let fund = env
+            .register_stellar_asset_contract_v2(issuer.clone())
+            .address();
+        let alt = env
+            .register_stellar_asset_contract_v2(issuer.clone())
+            .address();
         let alt_feed = BytesN::from_array(&env, &[9u8; 32]);
 
         adapter.set_asset(
@@ -123,10 +129,23 @@ impl<'a> Setup<'a> {
         proxy.set_round(&alt_feed, &(2 * PRICE_ONE), &START);
 
         // Repo contract and allowlists.
-        let repo_id = env.register(RepoAgreement, (admin.clone(), adapter_id.clone(), keeper.clone()));
+        let repo_id = env.register(
+            RepoAgreement,
+            (admin.clone(), adapter_id.clone(), keeper.clone()),
+        );
         let repo = RepoAgreementClient::new(&env, &repo_id);
-        repo.set_counterparty(&seller, &String::from_str(&env, "Test Dealer A"), &String::from_str(&env, ""), &true);
-        repo.set_counterparty(&buyer, &String::from_str(&env, "Test Fund B"), &String::from_str(&env, ""), &true);
+        repo.set_counterparty(
+            &seller,
+            &String::from_str(&env, "Test Dealer A"),
+            &String::from_str(&env, ""),
+            &true,
+        );
+        repo.set_counterparty(
+            &buyer,
+            &String::from_str(&env, "Test Fund B"),
+            &String::from_str(&env, ""),
+            &true,
+        );
         repo.set_cash_asset(&cash, &symbol_short!("USD"), &true);
         repo.set_collateral_asset(&fund, &100, &true);
         repo.set_collateral_asset(&alt, &500, &true);

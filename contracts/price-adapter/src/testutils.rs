@@ -25,7 +25,9 @@ impl MockChainlinkProxy {
             round_id: env.ledger().sequence() as u64,
             timestamp,
         };
-        env.storage().instance().set(&MockKey::Round(data_id), &round);
+        env.storage()
+            .instance()
+            .set(&MockKey::Round(data_id), &round);
     }
 
     /// Removes the round so `latest_round` returns `NoDataPresent`.
@@ -33,7 +35,11 @@ impl MockChainlinkProxy {
         env.storage().instance().remove(&MockKey::Round(data_id));
     }
 
-    pub fn latest_round(env: Env, data_id: BytesN<32>, decimals: u32) -> Result<Round, ProxyReadError> {
+    pub fn latest_round(
+        env: Env,
+        data_id: BytesN<32>,
+        decimals: u32,
+    ) -> Result<Round, ProxyReadError> {
         if decimals > 18 {
             return Err(ProxyReadError::InvalidDecimals);
         }

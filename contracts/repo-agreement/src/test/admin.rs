@@ -14,7 +14,10 @@ fn rotating_the_keeper_moves_the_right_to_roll() {
     assert_eq!(s.repo.config().keeper, new_keeper);
 
     // The old keeper is now a stranger to the repo; the new one may roll it.
-    assert_eq!(s.repo.try_roll(&s.keeper, &id), Err(Ok(RepoError::Unauthorized)));
+    assert_eq!(
+        s.repo.try_roll(&s.keeper, &id),
+        Err(Ok(RepoError::Unauthorized))
+    );
     s.repo.roll(&new_keeper, &id);
     assert_eq!(s.repo.repo(&id).roll_count, 1);
 }
@@ -54,8 +57,14 @@ fn pause_stops_acceptance_and_rolls_but_not_cancellation() {
     s.advance(3_600);
     s.repo.set_paused(&true);
 
-    assert_eq!(s.repo.try_accept_repo(&proposal), Err(Ok(RepoError::Paused)));
-    assert_eq!(s.repo.try_roll(&s.keeper, &rolling), Err(Ok(RepoError::Paused)));
+    assert_eq!(
+        s.repo.try_accept_repo(&proposal),
+        Err(Ok(RepoError::Paused))
+    );
+    assert_eq!(
+        s.repo.try_roll(&s.keeper, &rolling),
+        Err(Ok(RepoError::Paused))
+    );
 
     // Unwinding stays open: the proposer can still take back their escrow.
     s.repo.cancel_repo(&proposal);
