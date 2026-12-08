@@ -14,6 +14,7 @@ Thanks for helping. This repo holds Rollbook's Soroban contracts: the repo agree
 - [Stellar CLI](https://github.com/stellar/stellar-cli/releases) 30.0.1 or later (soroban-sdk 30 will not build wasm with an older CLI)
 
 ```sh
+cargo fmt --all --check                     # run `cargo fmt` to fix
 cargo test                                  # unit tests, including OpenZeppelin RWA token wasm
 cargo clippy --all-targets -- -D warnings   # must be clean
 stellar contract build                      # wasm in target/wasm32v1-none/release/
