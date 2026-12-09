@@ -11,6 +11,7 @@ extern crate std;
 
 mod admin;
 mod default;
+mod docs;
 mod existing_positions;
 mod lifecycle;
 mod margin;
