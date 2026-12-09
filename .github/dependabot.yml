@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    # A soroban-sdk bump can change contract behaviour: read the changelog and
+    # rerun the testnet scenario scripts before merging one.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
