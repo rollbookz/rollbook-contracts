@@ -107,3 +107,32 @@ fn only_a_defaulted_repo_can_be_claimed_against() {
         Err(Ok(RepoError::InvalidStatus))
     );
 }
+
+#[test]
+fn collateral_priced_in_another_currency_is_refused() {
+    let s = Setup::new();
+    let id = s.repo.propose_repo(&s.seller, &s.terms(RepoKind::Fixed));
+
+    // The adapter's NAV for the fund share is re-quoted in EUR, but the cash
+    // leg is USD. Pricing the collateral against the cash must fail rather
+    // than treat 1 EUR as 1 USD.
+    s.adapter.set_asset(
+        &s.fund,
+        &AssetPriceConfig {
+            mode: PriceMode::Nav,
+            quote: symbol_short!("EUR"),
+            feed_id: None,
+            nav_publisher: Some(s.publisher.clone()),
+            max_feed_age: 0,
+            max_nav_age: 2 * DAY,
+            max_deviation_bps: 0,
+            max_nav_move_bps: 0,
+        },
+    );
+    assert_eq!(
+        s.repo.try_accept_repo(&id),
+        Err(Ok(RepoError::CurrencyMismatch))
+    );
+    // The refused acceptance leaves the proposal open and the escrow in place.
+    assert_eq!(s.repo.repo(&id).status, crate::RepoStatus::Proposed);
+}
