@@ -14,6 +14,7 @@ mod default;
 mod existing_positions;
 mod lifecycle;
 mod margin;
+mod rejections;
 mod rolling;
 mod rwa;
 mod substitution;
