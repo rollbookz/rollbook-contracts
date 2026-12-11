@@ -414,3 +414,24 @@ fn switching_the_chainlink_proxy_switches_the_feed() {
     assert_eq!(s.adapter.chainlink_proxy(), other_id);
     assert_eq!(s.adapter.price(&s.asset).value, ONE * 2);
 }
+
+#[test]
+fn an_override_may_carry_an_older_as_of_than_the_nav_it_replaces() {
+    // Documented in docs/price-adapter.md: the admin override skips the
+    // ordering check, so a bad newest value can be replaced by a corrected
+    // reading from an earlier time. The publisher's own calls stay ordered.
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Nav));
+    s.adapter.publish_nav(&s.asset, &ONE, &(START - 10));
+
+    s.adapter
+        .override_nav(&s.asset, &(ONE * 99 / 100), &(START - 500));
+    let nav = s.adapter.nav(&s.asset).unwrap();
+    assert_eq!((nav.value, nav.as_of), (ONE * 99 / 100, START - 500));
+
+    // The publisher cannot go back in time the same way.
+    assert_eq!(
+        s.adapter.try_publish_nav(&s.asset, &ONE, &(START - 600)),
+        Err(Ok(PriceError::NavOutOfOrder))
+    );
+}

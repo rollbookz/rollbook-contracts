@@ -197,6 +197,8 @@ Test identities (all created for Rollbook only):
 ## Reference
 
 - [Design notes](docs/design.md): roles, escrow settlement, pricing guards, known limits
+- [Price adapter](docs/price-adapter.md): modes, configuration, guards and the admin override
+- [Repo lifecycle](docs/lifecycle.md): statuses, who may make each move, when default applies
 - [Events](docs/events.md): every event with its topics and data
 - [Error codes](docs/errors.md): every `RepoError` and `PriceError` number
 - [Margin call walkthrough](docs/margin-call-walkthrough.md): a real margin call on testnet, transaction by transaction
