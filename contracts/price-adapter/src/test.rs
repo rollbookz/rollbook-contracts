@@ -301,3 +301,116 @@ fn admin_actions_require_the_admin() {
     let auths = s.env.auths();
     assert_eq!(auths[0].0, s.admin);
 }
+
+#[test]
+fn nav_calls_need_a_configured_asset_with_a_publisher() {
+    let s = setup();
+    // Nothing configured for the asset yet.
+    assert_eq!(
+        s.adapter.try_publish_nav(&s.asset, &ONE, &START),
+        Err(Ok(PriceError::NotConfigured))
+    );
+    assert_eq!(
+        s.adapter.try_override_nav(&s.asset, &ONE, &START),
+        Err(Ok(PriceError::NotConfigured))
+    );
+
+    // A Chainlink-only asset has no NAV publisher, for the publisher or the admin.
+    s.adapter
+        .set_asset(&s.asset, &config(&s, PriceMode::Chainlink));
+    assert_eq!(
+        s.adapter.try_publish_nav(&s.asset, &ONE, &START),
+        Err(Ok(PriceError::NavNotUsed))
+    );
+    assert_eq!(
+        s.adapter.try_override_nav(&s.asset, &ONE, &START),
+        Err(Ok(PriceError::NavNotUsed))
+    );
+}
+
+#[test]
+fn an_override_still_has_to_be_a_valid_nav() {
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Nav));
+    assert_eq!(
+        s.adapter.try_override_nav(&s.asset, &0, &START),
+        Err(Ok(PriceError::NavNonPositive))
+    );
+    assert_eq!(
+        s.adapter.try_override_nav(&s.asset, &ONE, &(START + 3_600)),
+        Err(Ok(PriceError::NavFromFuture))
+    );
+    assert!(s.adapter.nav(&s.asset).is_none());
+}
+
+#[test]
+fn the_publisher_continues_from_an_overridden_nav() {
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Nav));
+    s.adapter.publish_nav(&s.asset, &ONE, &(START - 100));
+    // The admin moves the NAV by 20%, far beyond the 5% step limit.
+    s.adapter
+        .override_nav(&s.asset, &(ONE * 80 / 100), &(START - 50));
+
+    // The step limit now applies from the overridden value, not the old one.
+    assert_eq!(
+        s.adapter.try_publish_nav(&s.asset, &ONE, &START),
+        Err(Ok(PriceError::NavMoveTooLarge))
+    );
+    s.adapter.publish_nav(&s.asset, &(ONE * 82 / 100), &START);
+    assert_eq!(s.adapter.price(&s.asset).value, ONE * 82 / 100);
+}
+
+#[test]
+fn check_reports_instead_of_failing() {
+    let s = setup();
+    // An asset nobody configured: the error code is reported, not raised.
+    let unknown = s.adapter.check(&s.asset);
+    assert_eq!(unknown.error_code, PriceError::NotConfigured as u32);
+    assert_eq!(unknown.price, 0);
+
+    // A healthy Chainlink asset: no error, and the price that would be served.
+    s.adapter
+        .set_asset(&s.asset, &config(&s, PriceMode::Chainlink));
+    s.proxy.set_round(&s.feed_id, &ONE, &(START - 10));
+    let ok = s.adapter.check(&s.asset);
+    assert_eq!(ok.error_code, 0);
+    assert_eq!(ok.price, ONE);
+    assert_eq!(ok.timestamp, START - 10);
+}
+
+#[test]
+fn removing_an_asset_forgets_its_configuration_and_freeze() {
+    let s = setup();
+    s.adapter.set_asset(&s.asset, &config(&s, PriceMode::Nav));
+    s.adapter.publish_nav(&s.asset, &ONE, &(START - 10));
+    s.adapter.set_frozen(&s.asset, &true);
+    assert!(s.adapter.is_frozen(&s.asset));
+
+    s.adapter.remove_asset(&s.asset);
+    assert!(s.adapter.asset_config(&s.asset).is_none());
+    assert!(!s.adapter.is_frozen(&s.asset));
+    assert!(s.adapter.nav(&s.asset).is_none());
+    assert_eq!(
+        s.adapter.try_price(&s.asset),
+        Err(Ok(PriceError::NotConfigured))
+    );
+}
+
+#[test]
+fn switching_the_chainlink_proxy_switches_the_feed() {
+    let s = setup();
+    s.adapter
+        .set_asset(&s.asset, &config(&s, PriceMode::Chainlink));
+    s.proxy.set_round(&s.feed_id, &ONE, &(START - 10));
+    assert_eq!(s.adapter.price(&s.asset).value, ONE);
+
+    // A second proxy that serves a different answer for the same feed id.
+    let other_id = s.env.register(MockChainlinkProxy, ());
+    let other = MockChainlinkProxyClient::new(&s.env, &other_id);
+    other.set_round(&s.feed_id, &(ONE * 2), &(START - 10));
+    s.adapter.set_chainlink_proxy(&other_id);
+
+    assert_eq!(s.adapter.chainlink_proxy(), other_id);
+    assert_eq!(s.adapter.price(&s.asset).value, ONE * 2);
+}
