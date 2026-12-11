@@ -81,3 +81,63 @@ fn every_event_is_in_the_events_reference() {
         }
     }
 }
+
+extern crate std;
+
+/// Every `[text](path)` link in a Markdown file that points inside the repository.
+fn relative_links(markdown: &str) -> Vec<String> {
+    let mut links = Vec::new();
+    let mut rest = markdown;
+    while let Some(start) = rest.find("](") {
+        rest = &rest[start + 2..];
+        let Some(end) = rest.find(')') else { break };
+        let target = rest[..end].split('#').next().unwrap_or("");
+        let external = target.contains("://") || target.starts_with("mailto:");
+        if !target.is_empty() && !external {
+            links.push(target.into());
+        }
+        rest = &rest[end..];
+    }
+    links
+}
+
+#[test]
+fn relative_links_in_the_markdown_files_resolve() {
+    use std::path::{Path, PathBuf};
+
+    // contracts/repo-agreement -> the repository root.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files: Vec<PathBuf> = [
+        "README.md",
+        "CONTRIBUTING.md",
+        "SECURITY.md",
+        "scripts/testnet/README.md",
+    ]
+    .iter()
+    .map(|f| root.join(f))
+    .collect();
+    for entry in std::fs::read_dir(root.join("docs")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|e| e == "md") {
+            files.push(path);
+        }
+    }
+
+    let mut checked = 0;
+    for file in files {
+        let text = std::fs::read_to_string(&file).unwrap();
+        for link in relative_links(&text) {
+            let target = file.parent().unwrap().join(&link);
+            assert!(
+                target.exists(),
+                "{} links to {link}, which does not exist",
+                file.display()
+            );
+            checked += 1;
+        }
+    }
+    assert!(
+        checked > 10,
+        "found only {checked} links: the parser needs updating"
+    );
+}
